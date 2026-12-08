@@ -2,6 +2,7 @@
 using CopyWithValidation.Core.Copying;
 using CopyWithValidation.Core.Exceptions;
 using CopyWithValidation.Core.Hashing;
+using CopyWithValidation.ViewModels;
 using Microsoft.Win32;
 using System.Windows;
 
@@ -17,9 +18,12 @@ public partial class MainWindow : Window
 
     private CancellationTokenSource? _cts;
 
+    private readonly MainViewModel _viewModel = new();
+
     public MainWindow()
     {
         InitializeComponent();
+        DataContext = _viewModel;
     }
 
     private void BrowseSourceButton_Click(object sender, RoutedEventArgs e)
@@ -47,12 +51,12 @@ public partial class MainWindow : Window
 
         if (string.IsNullOrWhiteSpace(source))
         {
-            ResultTextBlock.Text = "Please choose a source file.";
+            _viewModel.StatusText = "Please choose a source file.";
             return;
         }
         if (string.IsNullOrWhiteSpace(destinationFolder))
         {
-            ResultTextBlock.Text = "Please choose a destination folder.";
+            _viewModel.StatusText = "Please choose a destination folder.";
             return;
         }
 
@@ -61,7 +65,7 @@ public partial class MainWindow : Window
         var progress = new Progress<CopyProgress>(p =>
         {
             CopyProgressBar.Value = p.Percent;
-            ResultTextBlock.Text = $"{p.Phase}...";
+            _viewModel.StatusText = $"{p.Phase}...";
         });
 
         EnableUI(false);
@@ -70,35 +74,35 @@ public partial class MainWindow : Window
         try
         {
             await _copier.CopyAndVerifyAsync(source, destinationFilePath, progress, _cts.Token);
-            ResultTextBlock.Text = "Copy verified.";
+            _viewModel.StatusText = "Copy verified.";
         }
         catch (AttributesNotCopiedException ex)
         {
-            ResultTextBlock.Text = $"Copy verified, but attributes couldn't be set on {ex.FilePath}: {ex.InnerException?.Message}";
+            _viewModel.StatusText = $"Copy verified, but attributes couldn't be set on {ex.FilePath}: {ex.InnerException?.Message}";
         }
         catch (DestinationExistsException ex)
         {
-            ResultTextBlock.Text = $"Skipped: {ex.FilePath} already exists.";
+            _viewModel.StatusText = $"Skipped: {ex.FilePath} already exists.";
         }
         catch (VerificationFailedException ex)
         {
-            ResultTextBlock.Text = $"Verification failed. Corrupt copy kept as {ex.CorruptFilePath}";
+            _viewModel.StatusText = $"Verification failed. Corrupt copy kept as {ex.CorruptFilePath}";
         }
         catch (OperationCanceledException)
         {
-            ResultTextBlock.Text = "Cancelled.";
+            _viewModel.StatusText = "Cancelled.";
         }
         catch (FileTooLargeForFileSystemException ex)
         {
-            ResultTextBlock.Text = $"The destination is {ex.FileSystem}, which can’t hold files over 4 GB. Use an NTFS or exFAT drive.";
+            _viewModel.StatusText = $"The destination is {ex.FileSystem}, which can’t hold files over 4 GB. Use an NTFS or exFAT drive.";
         }
         catch (InsufficientSpaceException ex)
         {
-            ResultTextBlock.Text = $"Not enough space on the destination: free up {ByteSize.Format(ex.Required - ex.Available)}.";
+            _viewModel.StatusText = $"Not enough space on the destination: free up {ByteSize.Format(ex.Required - ex.Available)}.";
         }
         catch (Exception ex)
         {
-            ResultTextBlock.Text = $"Error: {ex.Message}";
+            _viewModel.StatusText = $"Error: {ex.Message}";
         }
         finally
         {
